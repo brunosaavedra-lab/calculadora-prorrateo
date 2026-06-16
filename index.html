@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calculadora de Prorrateos - Entel</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f0f2f5;
+            color: #333;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+        }
+        .calculator-container {
+            background-color: #ffffff;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            width: 100%;
+            max-width: 480px;
+        }
+        h2 {
+            color: #002eff;
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        .form-row {
+            display: flex;
+            gap: 15px;
+        }
+        .form-group {
+            margin-bottom: 15px;
+            flex: 1;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            font-size: 13px;
+            color: #555;
+        }
+        select, input {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            font-size: 14px;
+            box-sizing: border-box;
+        }
+        button {
+            width: 100%;
+            padding: 12px;
+            background-color: #ff6600;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background-color 0.3s;
+            margin-top: 10px;
+        }
+        button:hover {
+            background-color: #e65c00;
+        }
+        .result-box {
+            margin-top: 20px;
+            padding: 15px;
+            background-color: #eef2ff;
+            border-left: 5px solid #002eff;
+            border-radius: 5px;
+            display: none;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+        .total-price {
+            font-size: 18px;
+            color: #ff6600;
+            font-weight: bold;
+            text-align: center;
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px solid #c8d4ff;
+        }
+        .due-date {
+            color: #d93025;
+            font-weight: bold;
+        }
+        .emission-date {
+            color: #002eff;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+<div class="calculator-container">
+    <h2>Calculadora de Prorrateo V3.0</h2>
+    
+    <div class="form-group">
+        <label>¿Qué tipo de trámite es?</label>
+        <select id="tipoCliente" onchange="toggleCiclo()">
+            <option value="nuevo">Cliente Nuevo (Se le asigna ciclo cercano)</option>
+            <option value="base">Cliente Base (Hereda su ciclo actual)</option>
+        </select>
+    </div>
+
+    <div class="form-group" id="cajaCiclo" style="display: none;">
+        <label>Ciclo de Facturación Actual</label>
+        <select id="cicloBase">
+            <option value="8">Periodo 8</option>
+            <option value="15">Periodo 15</option>
+            <option value="22">Periodo 22</option>
+            <option value="31">Periodo 31</option>
+        </select>
+    </div>
+
+    <div class="form-group">
+        <label>¿Modalidad de la línea?</label>
+        <select id="modalidadVenta">
+            <option value="regular">Venta Regular / Migración (Se activa hoy)</option>
+            <option value="portabilidad">Portabilidad (Se activa al día sgte.)</option>
+        </select>
+    </div>
+
+    <div class="form-row">
+        <div class="form-group">
+            <label>Precio del Plan (S/)</label>
+            <input list="planesEntel" type="number" id="precioPlan" step="0.01" placeholder="Ej. 39.90">
+            <datalist id="planesEntel">
+                <option value="29.90">
+                <option value="39.90">
+                <option value="49.90">
+                <option value="59.90">
+                <option value="69.90">
+                <option value="79.90">
+                <option value="99.90">
+            </datalist>
+        </div>
+        <div class="form-group">
+            <label>N° de Líneas</label>
+            <input type="number" id="cantidadLineas" value="1" min="1">
+        </div>
+    </div>
+
+    <div class="form-group">
+        <label>Fecha de la Solicitud</label>
+        <input type="date" id="fechaAct">
+    </div>
+
+    <button onclick="calcular()">Calcular Total a Pagar</button>
+
+    <div id="resultado" class="result-box"></div>
+</div>
+
+<script>
+    // Establecer la fecha de hoy por defecto al cargar la página
+    document.addEventListener("DOMContentLoaded", () => {
+        let hoy = new Date();
+        // Ajuste de zona horaria local
+        hoy.setMinutes(hoy.getMinutes() - hoy.getTimezoneOffset());
+        document.getElementById('fechaAct').value = hoy.toISOString().slice(0,10);
+    });
+
+    function toggleCiclo() {
+        var tipo = document.getElementById("tipoCliente").value;
+        document.getElementById("cajaCiclo").style.display = (tipo === "base") ? "block" : "none";
+    }
+
+    function getDiasDelMes(year, month) {
+        return new Date(year, month, 0).getDate();
+    }
+
+    function calcular() {
+        var tipo = document.getElementById("tipoCliente").value;
+        var modalidad = document.getElementById("modalidadVenta").value;
+        var precio = parseFloat(document.getElementById("precioPlan").value);
+        var lineas = parseInt(document.getElementById("cantidadLineas").value) || 1;
+        var fechaStr = document.getElementById("fechaAct").value;
+
+        if (!precio || !fechaStr) {
+            alert("Por favor, ingresa el precio del plan.");
+            return;
+        }
+
+        // Parsear fecha ingresada
+        var fechaActivacion = new Date(fechaStr.replace(/-/g, '\/'));
+        
+        // Sumar 1 día si es portabilidad
+        if (modalidad === "portabilidad") {
+            fechaActivacion.setDate(fechaActivacion.getDate() + 1);
+        }
+
+        var diaAct = fechaActivacion.getDate();
+        var mesAct = fechaActivacion.getMonth() + 1; 
+        var anoAct = fechaActivacion.getFullYear();
+        var ciclo = 0;
+
+        // Asignación de ciclo
+        if (tipo === "base") {
+            ciclo = parseInt(document.getElementById("cicloBase").value);
+        } else {
+            if (diaAct >= 1 && diaAct <= 8) ciclo = 8;
+            else if (diaAct >= 9 && diaAct <= 15) ciclo = 15;
+            else if (diaAct >= 16 && diaAct <= 22) ciclo = 22;
+            else ciclo = 31;
+        }
+
+        // Determinar fecha de fin de ciclo
+        var fechaFinCiclo;
+        if (ciclo === 31) {
+            var diasMesActual = getDiasDelMes(anoAct, mesAct);
+            fechaFinCiclo = new Date(anoAct, mesAct - 1, diasMesActual);
+        } else {
+            if (diaAct <= ciclo) {
+                fechaFinCiclo = new Date(anoAct, mesAct - 1, ciclo);
+            } else {
+                var mesCierre = mesAct;
+                var anoCierre = anoAct;
+                if (mesCierre > 11) { mesCierre = 0; anoCierre++; }
+                fechaFinCiclo = new Date(anoCierre, mesCierre, ciclo);
+            }
+        }
+
+        // 1. Calcular días de prorrateo
+        var msPorDia = 1000 * 60 * 60 * 24;
+        var diasProrrateo = Math.round((fechaFinCiclo - fechaActivacion) / msPorDia) + 1;
+
+        // 2. Determinar días del mes divisor
+        var divisorDias = getDiasDelMes(fechaFinCiclo.getFullYear(), fechaFinCiclo.getMonth() + 1);
+
+        // 3. Cálculos matemáticos totales
+        var costoDiario = precio / divisorDias;
+        var prorrateoUnitario = costoDiario * diasProrrateo;
+        
+        var prorrateoTotal = prorrateoUnitario * lineas;
+        var rentaTotal = precio * lineas;
+        var totalAPagar = prorrateoTotal + rentaTotal;
+
+        // 4. Calcular Fechas de Vencimiento
+        var diaPago = 0, mesPago = 0, anoPago = fechaFinCiclo.getFullYear();
+        var mesCierreIndex = fechaFinCiclo.getMonth(); // 0-11
+        
+        if (ciclo === 31) {
+            diaPago = 13;
+            mesPago = mesCierreIndex + 2; 
+        } else if (ciclo === 8) {
+            diaPago = 21;
+            mesPago = mesCierreIndex + 1; 
+        } else if (ciclo === 15) {
+            diaPago = 3;
+            mesPago = mesCierreIndex + 2; 
+        } else if (ciclo === 22) {
+            diaPago = 5;
+            mesPago = mesCierreIndex + 2; 
+        }
+
+        if (mesPago > 12) { mesPago -= 12; anoPago++; }
+        var fechaPagoStr = diaPago.toString().padStart(2, '0') + '/' + mesPago.toString().padStart(2, '0') + '/' + anoPago;
+
+        // 5. Mostrar resultados
+        var divResultado = document.getElementById("resultado");
+        divResultado.style.display = "block";
+        
+        divResultado.innerHTML = `
+            <strong>Resumen de Facturación:</strong><br><br>
+            • <strong>Activación:</strong> ${fechaActivacion.toLocaleDateString('es-PE')} ${modalidad === 'portabilidad' ? '(Por portabilidad)' : ''}<br>
+            • <strong>Ciclo Asignado:</strong> Periodo ${ciclo}<br>
+            • <strong>Días cobrados:</strong> ${diasProrrateo} días (hasta el ${fechaFinCiclo.toLocaleDateString('es-PE')})<br>
+            • <strong>Líneas facturadas:</strong> ${lineas}<br><br>
+            • <strong>Prorrateo Total:</strong> S/ ${prorrateoTotal.toFixed(2)}<br>
+            • <strong>Renta Básica Total:</strong> S/ ${rentaTotal.toFixed(2)}<br>
+            <div class="total-price">Monto Total en 1er Recibo: S/ ${totalAPagar.toFixed(2)}</div>
+            <div class="emission-date" style="text-align: center; margin-top: 10px;">Emisión del recibo: ${fechaFinCiclo.toLocaleDateString('es-PE')}</div>
+            <div class="due-date" style="text-align: center; margin-top: 5px;">Vencimiento del recibo: ${fechaPagoStr}</div>
+        `;
+    }
+</script>
+
+</body>
+</html>
